@@ -11,7 +11,7 @@ static void AddTruck(LevelData* lvl, float x, float y, float z, float vz, int be
     if (lvl->truckCount >= MAX_TRUCKS) return;
     Truck* t = &lvl->trucks[lvl->truckCount++];
     t->x = x;
-    t->y = 0.0f; // Жестко ставим на землю, чтобы не было летающих фур
+    t->y = 0.0f;
     t->z = z;
     t->vx = 0.0f;
     t->vy = 0.0f;
@@ -64,73 +64,75 @@ void LoadLevel(int levelIndex, LevelData* lvl) {
         sprintf(lvl->name, "WINTER %d:%d", lvl->worldNum, sub);
     }
 
-    // Стартовый грузовик прямо под игроком
-    AddTruck(lvl, 0.0f, 0.0f, 0.0f, -15.0f, 0, 0.0f);
+    float baseSpeed = -15.0f - (world * 1.2f) - (sub * 0.25f);
+
+    // СТАРТОВАЯ ГРУППА: фура под игроком + две фуры сразу рядом с ней (слева и спереди-справа)
+    AddTruck(lvl,  0.0f, 0.0f,  0.0f, baseSpeed, 0, 0.0f);
+    AddTruck(lvl, -3.4f, 0.0f, -3.5f, baseSpeed, 0, 0.4f);
+    AddTruck(lvl,  3.4f, 0.0f, -6.5f, baseSpeed, 0, 0.8f);
 
     if (world == WORLD_DESERT) {
-        lvl->goalZ = -145.0f - sub * 16.0f;
-        int rows = 11 + sub;
+        lvl->goalZ = -135.0f - sub * 14.0f;
+        int rows = 13 + sub;
         for (int i = 1; i <= rows; i++) {
-            float z = -i * 13.5f;
-            float lane = ((i % 3) - 1) * 4.2f + RandRange(-1.0f, 1.0f);
-            AddTruck(lvl, lane, 0.0f, z, -15.5f - RandRange(0.0f, 2.5f), 0, (float)i);
+            // Плотный интервал 10.2м (при длине фуры 8.5м зазор всего ~1.7м)
+            float z = -5.0f - i * 10.2f;
+            float lane = ((i % 3) - 1) * 3.6f + RandRange(-0.8f, 0.8f);
+            AddTruck(lvl, lane, 0.0f, z, baseSpeed - RandRange(0.0f, 1.5f), 0, (float)i);
 
-            if (sub >= 3 && i % 2 == 0) {
-                float lane2 = (lane > 0) ? lane - 4.5f : lane + 4.5f;
-                AddTruck(lvl, lane2, 0.0f, z - RandRange(1.0f, 4.0f), -16.0f, 0, (float)i * 0.5f);
+            if (i % 2 == 0) {
+                float lane2 = (lane > 0) ? lane - 3.8f : lane + 3.8f;
+                AddTruck(lvl, lane2, 0.0f, z - RandRange(1.5f, 4.0f), baseSpeed, 0, (float)i * 0.5f);
             }
-            if (sub >= 7 && i % 4 == 0) {
-                // Встречная фура для создания аварий
-                AddTruck(lvl, RandRange(-3.0f, 3.0f), 0.0f, z - 18.0f, 11.0f, 1, 0.0f);
+            if (sub >= 7 && i % 5 == 0) {
+                AddTruck(lvl, RandRange(-2.5f, 2.5f), 0.0f, z - 16.0f, 10.0f, 1, 0.0f);
             }
 
-            // Колонны и арки каньона
-            if (i % 3 == 0) {
-                float colX = (i % 6 == 0) ? -6.5f : 6.5f;
-                AddObstacle(lvl, colX, 0.0f, z - 4.0f, 2.6f, 14.0f, 2.6f, 0, 0, 0);
+            if (i % 4 == 0) {
+                float colX = (i % 8 == 0) ? -6.8f : 6.8f;
+                AddObstacle(lvl, colX, 0.0f, z - 4.0f, 2.5f, 14.0f, 2.5f, 0, 0, 0);
                 if (sub >= 4) {
-                    AddObstacle(lvl, 0.0f, 11.5f, z - 4.0f, 18.0f, 2.0f, 2.6f, 2, 0, 0);
+                    AddObstacle(lvl, 0.0f, 11.5f, z - 4.0f, 18.0f, 2.0f, 2.5f, 2, 0, 0);
                 }
             }
         }
     } else if (world == WORLD_FOREST) {
-        lvl->goalZ = -160.0f - sub * 17.0f;
-        int rows = 12 + sub;
+        lvl->goalZ = -145.0f - sub * 15.0f;
+        int rows = 14 + sub;
         for (int i = 1; i <= rows; i++) {
-            float z = -i * 14.0f;
-            float lane = sinf(i * 0.9f) * 5.2f;
-            // Все фуры теперь едут по земле, без зависания в воздухе!
-            AddTruck(lvl, lane, 0.0f, z, -16.5f - RandRange(0.0f, 3.0f), 0, (float)i);
+            float z = -5.0f - i * 10.4f;
+            float lane = sinf(i * 0.85f) * 4.5f;
+            AddTruck(lvl, lane, 0.0f, z, baseSpeed - RandRange(0.0f, 1.8f), 0, (float)i);
 
             if (i % 2 == 1) {
-                float lane2 = -lane * 0.8f;
-                AddTruck(lvl, lane2, 0.0f, z - 2.5f, -17.0f, 0, (float)i);
+                float lane2 = (lane > 0) ? lane - 3.9f : lane + 3.9f;
+                AddTruck(lvl, lane2, 0.0f, z - 2.5f, baseSpeed, 0, (float)i);
             }
 
-            // Деревья на трассе (фуры при задевании будут отлетать!)
-            if (i % 3 == 0) {
-                float treeX = (i % 2 == 0) ? -4.8f : 4.8f;
-                AddObstacle(lvl, treeX, 0.0f, z - 5.0f, 2.2f, 16.0f, 2.2f, 0, 0, 0);
+            if (i % 4 == 0) {
+                float treeX = (i % 8 == 0) ? -5.2f : 5.2f;
+                AddObstacle(lvl, treeX, 0.0f, z - 5.0f, 2.0f, 16.0f, 2.0f, 0, 0, 0);
             }
-            if (sub >= 4 && i % 4 == 0) {
-                AddObstacle(lvl, 0.0f, 0.6f, z - 7.0f, 14.0f, 1.4f, 1.4f, 1, 2.2f, 4.5f);
+            if (sub >= 4 && i % 5 == 0) {
+                AddObstacle(lvl, 0.0f, 0.6f, z - 6.0f, 14.0f, 1.4f, 1.4f, 1, 2.0f, 4.2f);
             }
         }
     } else {
-        lvl->goalZ = -175.0f - sub * 18.0f;
-        int rows = 13 + sub;
+        lvl->goalZ = -155.0f - sub * 16.0f;
+        int rows = 15 + sub;
         for (int i = 1; i <= rows; i++) {
-            float z = -i * 14.5f;
-            float lane = ((i % 4) - 1.5f) * 3.8f;
+            float z = -5.0f - i * 10.5f;
+            float lane = ((i % 4) - 1.5f) * 3.4f;
             int beh = (sub >= 5 && i % 4 == 0) ? 2 : 0;
-            AddTruck(lvl, lane, 0.0f, z, -18.0f - RandRange(0.0f, 3.0f), beh, (float)i * 0.8f);
+            AddTruck(lvl, lane, 0.0f, z, baseSpeed - RandRange(0.0f, 2.0f), beh, (float)i * 0.8f);
 
             if (i % 2 == 0) {
-                AddTruck(lvl, -lane, 0.0f, z - 3.0f, -18.5f, 0, (float)i);
+                float lane2 = (lane > 0) ? lane - 3.7f : lane + 3.7f;
+                AddTruck(lvl, lane2, 0.0f, z - 3.0f, baseSpeed, 0, (float)i);
             }
-            if (i % 3 == 0) {
-                AddObstacle(lvl, -7.2f, 0.0f, z, 3.2f, 15.0f, 3.2f, 0, 0, 0);
-                AddObstacle(lvl,  7.2f, 0.0f, z, 3.2f, 15.0f, 3.2f, 0, 0, 0);
+            if (i % 4 == 0) {
+                AddObstacle(lvl, -7.2f, 0.0f, z, 3.0f, 15.0f, 3.0f, 0, 0, 0);
+                AddObstacle(lvl,  7.2f, 0.0f, z, 3.0f, 15.0f, 3.0f, 0, 0, 0);
             }
         }
     }
